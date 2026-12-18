@@ -1,5 +1,7 @@
 # DCC Loot Forge — Foundry VTT module
 
+![Crawler Terminal logo](logo.png)
+
 Type what happened at the table and pick a box tier. The LLM invents the
 loot box's contents — one real magic item scaled to the tier, plus
 optionally one minor consumable — and you get a card in chat:
