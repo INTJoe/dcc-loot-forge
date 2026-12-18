@@ -1,0 +1,149 @@
+.dcc-loot-card {
+  border: 2px solid #b8860b;
+  outline: 1px solid rgba(255, 217, 104, 0.35);
+  outline-offset: -6px;
+  border-radius: 10px;
+  padding: 14px 14px 12px;
+  background:
+    radial-gradient(ellipse at 50% -20%, rgba(232, 182, 76, 0.22), rgba(232, 182, 76, 0) 60%),
+    linear-gradient(160deg, #1a1a24 0%, #262133 55%, #1d1a29 100%);
+  box-shadow: 0 0 14px rgba(184, 134, 11, 0.35), inset 0 0 24px rgba(0, 0, 0, 0.45);
+  color: #f3e9d2;
+  font-family: "Barlow Condensed", "Signika", sans-serif;
+  text-align: center;
+}
+.dcc-loot-card .dcc-loot-kicker {
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e8b64c;
+  margin-bottom: 4px;
+}
+.dcc-loot-card .dcc-loot-kicker::before {
+  font-family: "Font Awesome 6 Pro", "Font Awesome 6 Free", "FontAwesome";
+  content: "\f49e";
+  margin-right: 7px;
+}
+.dcc-loot-card .dcc-loot-kicker::after {
+  font-family: "Font Awesome 6 Pro", "Font Awesome 6 Free", "FontAwesome";
+  content: "\f49e";
+  margin-left: 7px;
+}
+.dcc-loot-card h3.dcc-loot-title {
+  margin: 0 0 6px 0;
+  color: #ffd968;
+  font-size: 24px;
+  line-height: 1.1;
+  border: none;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  text-shadow: 0 0 10px rgba(255, 217, 104, 0.45), 0 2px 2px rgba(0, 0, 0, 0.6);
+}
+.dcc-loot-card .dcc-loot-tier {
+  display: inline-block;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: #ffd968;
+  border: 1px solid rgba(232, 182, 76, 0.6);
+  border-radius: 999px;
+  padding: 1px 12px 2px;
+  margin: 0 3px 8px;
+  background: rgba(232, 182, 76, 0.1);
+}
+.dcc-loot-card .dcc-loot-crawler {
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #9fd8ff;
+  border: 1px solid rgba(159, 216, 255, 0.5);
+  border-radius: 999px;
+  padding: 1px 12px 2px;
+  margin: 0 3px 8px;
+  background: rgba(159, 216, 255, 0.08);
+}
+.dcc-loot-card ul.dcc-loot-contents {
+  list-style: none;
+  margin: 0 0 10px 0;
+  padding: 8px 2px 0;
+  border-top: 1px solid rgba(232, 182, 76, 0.35);
+  text-align: left;
+}
+.dcc-loot-card ul.dcc-loot-contents li {
+  margin-bottom: 7px;
+}
+.dcc-loot-card .dcc-loot-item-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f3e9d2;
+}
+.dcc-loot-card .dcc-loot-item-kind {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  color: #e8b64c;
+  border: 1px solid rgba(232, 182, 76, 0.5);
+  border-radius: 4px;
+  padding: 0 5px 1px;
+  vertical-align: 2px;
+}
+.dcc-loot-card .dcc-loot-item-desc {
+  font-size: 13px;
+  line-height: 1.35;
+  color: #d9cdb2;
+}
+.dcc-loot-card .dcc-loot-draft {
+  font-size: 11px;
+  font-style: italic;
+  color: #c9a44a;
+  margin-bottom: 6px;
+}
+.dcc-loot-card .dcc-loot-buttons {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.dcc-loot-card .dcc-loot-buttons button {
+  flex: 1 1 auto;
+  background: linear-gradient(180deg, #3a3350, #2e2a3d);
+  color: #ffd968;
+  border: 1px solid #b8860b;
+  border-radius: 5px;
+  padding: 5px 8px;
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+.dcc-loot-card .dcc-loot-buttons button:hover {
+  background: linear-gradient(180deg, #554a73, #453d5c);
+  box-shadow: 0 0 8px rgba(255, 217, 104, 0.4);
+}
+.dcc-loot-card .dcc-loot-footer {
+  margin-top: 9px;
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.dcc-loot-card .dcc-loot-footer a {
+  color: #c9a44a;
+  text-decoration: none;
+}
+.dcc-loot-card .dcc-loot-footer a:hover {
+  color: #ffd968;
+  text-decoration: underline;
+}
+.dcc-loot-dialog textarea {
+  width: 100%;
+  min-height: 110px;
+}
+.dcc-loot-dialog select,
+.dcc-loot-dialog input[type="text"] {
+  width: 100%;
+}
+#dcc-loot-forge-chat-button {
+  margin: 4px 0;
+  width: 100%;
+}
