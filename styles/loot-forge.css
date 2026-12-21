@@ -122,6 +122,11 @@
   background: linear-gradient(180deg, #554a73, #453d5c);
   box-shadow: 0 0 8px rgba(255, 217, 104, 0.4);
 }
+.dcc-loot-card .dcc-loot-buttons button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+  box-shadow: none;
+}
 .dcc-loot-card .dcc-loot-footer {
   margin-top: 9px;
   font-size: 11px;
