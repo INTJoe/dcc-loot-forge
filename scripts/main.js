@@ -39,7 +39,7 @@ Hooks.once("init", () => {
     ...base,
     name: "Mode: house or own",
     default: "house",
-    hint: "\"house\" (default) uses the author's hosted service - no keys needed, works out of the box. \"own\" calls the Anthropic API directly with the key below."
+    hint: "\"house\" (default) uses the author's hosted service - no keys needed, works out of the box. \"own\" calls the LLM provider you pick below directly, with your own key."
   });
   game.settings.register(MODULE_ID, "houseEndpoint", {
     ...base,
@@ -53,16 +53,53 @@ Hooks.once("init", () => {
     default: "af997e42c4729034",
     hint: "Turnstile token for the house service. It ships with the module; it is not a secret."
   });
+  game.settings.register(MODULE_ID, "llmProvider", {
+    ...base,
+    name: game.i18n.localize("DCCLOOT.SettingProvider"),
+    default: "anthropic",
+    hint: game.i18n.localize("DCCLOOT.SettingProviderHint"),
+    choices: {
+      anthropic: "Anthropic",
+      openai: "OpenAI",
+      custom: "Custom (OpenAI-compatible)"
+    }
+  });
   game.settings.register(MODULE_ID, "anthropicKey", {
     ...base,
     name: "Anthropic API Key (GM only, stays on this machine)",
-    hint: "Used in \"own\" mode to invent the box contents. Stored client-side for your user only."
+    hint: "Used in \"own\" mode with the Anthropic provider to invent the box contents. Stored client-side for your user only."
   });
   game.settings.register(MODULE_ID, "anthropicModel", {
     ...base,
-    name: "LLM Model",
+    name: "Anthropic Model",
     default: "claude-sonnet-5",
     hint: "Any current Anthropic model id. Default: claude-sonnet-5."
+  });
+  game.settings.register(MODULE_ID, "openaiKey", {
+    ...base,
+    name: game.i18n.localize("DCCLOOT.SettingOpenAIKey"),
+    hint: game.i18n.localize("DCCLOOT.SettingOpenAIKeyHint")
+  });
+  game.settings.register(MODULE_ID, "openaiModel", {
+    ...base,
+    name: game.i18n.localize("DCCLOOT.SettingOpenAIModel"),
+    default: "gpt-4o",
+    hint: game.i18n.localize("DCCLOOT.SettingOpenAIModelHint")
+  });
+  game.settings.register(MODULE_ID, "customBaseUrl", {
+    ...base,
+    name: game.i18n.localize("DCCLOOT.SettingCustomBaseUrl"),
+    hint: game.i18n.localize("DCCLOOT.SettingCustomBaseUrlHint")
+  });
+  game.settings.register(MODULE_ID, "customApiKey", {
+    ...base,
+    name: game.i18n.localize("DCCLOOT.SettingCustomApiKey"),
+    hint: game.i18n.localize("DCCLOOT.SettingCustomApiKeyHint")
+  });
+  game.settings.register(MODULE_ID, "customModel", {
+    ...base,
+    name: game.i18n.localize("DCCLOOT.SettingCustomModel"),
+    hint: game.i18n.localize("DCCLOOT.SettingCustomModelHint")
   });
 });
 
@@ -154,10 +191,86 @@ function normalizeLoot(parsed, tier) {
   };
 }
 
+/** Pull the JSON object out of an LLM reply, whatever provider produced it. */
+function parseLootJSON(text) {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end < 0) throw new Error("LLM did not return JSON: " + text.slice(0, 200));
+  return JSON.parse(text.slice(start, end + 1));
+}
+
+/**
+ * One chat-completions call, shared by the OpenAI provider and any custom
+ * OpenAI-compatible endpoint (Ollama, LM Studio, and friends). Returns the
+ * reply text. response_format is only sent when asked for: OpenAI accepts
+ * it, many compatible endpoints reject unknown fields.
+ */
+async function chatCompletions(url, apiKey, model, user, useJsonFormat) {
+  const headers = { "Content-Type": "application/json" };
+  if (apiKey) headers["Authorization"] = "Bearer " + apiKey;
+  const payload = {
+    model,
+    messages: [
+      { role: "system", content: SYSTEM_PROMPT },
+      { role: "user", content: user }
+    ]
+  };
+  if (useJsonFormat) payload.response_format = { type: "json_object" };
+  const resp = await fetch(url, {
+    method: "POST",
+    headers,
+    body: JSON.stringify(payload)
+  });
+  if (!resp.ok) {
+    const body = await resp.text().catch(() => "");
+    throw new Error("LLM request failed (" + resp.status + "): " + body.slice(0, 300));
+  }
+  const data = await resp.json();
+  return data?.choices?.[0]?.message?.content || "";
+}
+
+/**
+ * Own-mode generation. Branches on the llmProvider setting (anthropic,
+ * openai, or a custom OpenAI-compatible endpoint) and returns the parsed
+ * loot object; normalizeLoot stays the single validation gate for all
+ * three, exactly as it is for the Anthropic path and for house mode.
+ */
 async function generateWithLLM(promptText, tier, crawlerField) {
-  const apiKey = setting("anthropicKey");
   let user = "Tier: " + tier + "\n" + promptText;
   if (crawlerField) user += "\nCrawler: " + crawlerField;
+  const provider = (setting("llmProvider") || "anthropic").toString().toLowerCase();
+
+  if (provider === "openai") {
+    const apiKey = setting("openaiKey");
+    if (!apiKey) throw new Error(game.i18n.localize("DCCLOOT.NoOpenAIKey"));
+    const text = await chatCompletions(
+      "https://api.openai.com/v1/chat/completions",
+      apiKey,
+      setting("openaiModel") || "gpt-4o",
+      user,
+      true
+    );
+    return parseLootJSON(text);
+  }
+
+  if (provider === "custom") {
+    const baseUrl = (setting("customBaseUrl") || "").toString().trim().replace(/\/+$/, "");
+    if (!baseUrl) throw new Error(game.i18n.localize("DCCLOOT.NoCustomUrl"));
+    const model = (setting("customModel") || "").toString().trim();
+    if (!model) throw new Error(game.i18n.localize("DCCLOOT.NoCustomModel"));
+    const text = await chatCompletions(
+      baseUrl + "/chat/completions",
+      (setting("customApiKey") || "").toString().trim(),
+      model,
+      user,
+      false
+    );
+    return parseLootJSON(text);
+  }
+
+  // Anthropic (default).
+  const apiKey = setting("anthropicKey");
+  if (!apiKey) throw new Error(game.i18n.localize("DCCLOOT.NoKeys"));
   const resp = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST",
     headers: {
@@ -179,10 +292,7 @@ async function generateWithLLM(promptText, tier, crawlerField) {
   }
   const data = await resp.json();
   const text = (data.content || []).filter(b => b.type === "text").map(b => b.text).join("");
-  const start = text.indexOf("{");
-  const end = text.lastIndexOf("}");
-  if (start < 0 || end < 0) throw new Error("LLM did not return JSON: " + text.slice(0, 200));
-  return JSON.parse(text.slice(start, end + 1));
+  return parseLootJSON(text);
 }
 
 async function houseLoot(promptText, tier) {
@@ -219,61 +329,73 @@ async function ensureLootFolder() {
  * content becomes a world Item, name-only contents stay as bare names, and
  * the lootBox item references the created items by uuid - exactly the shape
  * the system's own opening rules consume (uuid entries are copied into the
- * owning crawler; name-only entries become plain gear).
+ * owning crawler; name-only entries become plain gear). If any creation
+ * fails midway, the items already created by this call are deleted again,
+ * so a failed forge never leaves orphans in the folder.
  */
 async function createNativeLoot(data, promptText) {
   const folder = await ensureLootFolder();
   const baseSystem = { onHotlist: false, linkedItemIds: [] };
   const contents = [];
-  for (const c of data.contents) {
-    if (c.kind === "gear") {
-      const item = await Item.create({
-        name: c.name,
-        type: "gear",
-        folder: folder.id,
-        system: {
-          ...baseSystem,
-          description: toHtml(c.description),
-          quantity: c.quantity,
-          slot: c.slot,
-          accessory: c.accessory
-        }
-      });
-      contents.push({ name: c.name, uuid: item.uuid });
-    } else if (c.kind === "weapon") {
-      const item = await Item.create({
-        name: c.name,
-        type: "weapon",
-        folder: folder.id,
-        system: {
-          ...baseSystem,
-          description: toHtml(c.description),
-          quantity: 1,
-          slot: c.slot,
-          attackDefaults: c.attack
-        }
-      });
-      contents.push({ name: c.name, uuid: item.uuid });
-    } else {
-      contents.push({ name: c.name, uuid: "" });
+  const created = [];
+  try {
+    for (const c of data.contents) {
+      if (c.kind === "gear") {
+        const item = await Item.create({
+          name: c.name,
+          type: "gear",
+          folder: folder.id,
+          system: {
+            ...baseSystem,
+            description: toHtml(c.description),
+            quantity: c.quantity,
+            slot: c.slot,
+            accessory: c.accessory
+          }
+        });
+        created.push(item);
+        contents.push({ name: c.name, uuid: item.uuid });
+      } else if (c.kind === "weapon") {
+        const item = await Item.create({
+          name: c.name,
+          type: "weapon",
+          folder: folder.id,
+          system: {
+            ...baseSystem,
+            description: toHtml(c.description),
+            quantity: 1,
+            slot: c.slot,
+            attackDefaults: c.attack
+          }
+        });
+        created.push(item);
+        contents.push({ name: c.name, uuid: item.uuid });
+      } else {
+        contents.push({ name: c.name, uuid: "" });
+      }
     }
+    const moment = ((data.crawler ? data.crawler + " - " : "") + promptText).slice(0, 240);
+    const box = await Item.create({
+      name: data.boxName,
+      type: "lootBox",
+      folder: folder.id,
+      system: {
+        ...baseSystem,
+        description: toHtml(moment),
+        tier: data.tier,
+        contents
+      }
+    });
+    data.boxId = box.id;
+    data.contents = data.contents.map((c, i) => ({ ...c, uuid: contents[i].uuid }));
+    return box;
+  } catch (e) {
+    if (created.length) {
+      try { await Item.deleteDocuments(created.map(i => i.id)); }
+      catch (cleanupErr) { console.warn(MODULE_ID + " | rollback cleanup failed", cleanupErr); }
+    }
+    throw e;
   }
-  const moment = ((data.crawler ? data.crawler + " - " : "") + promptText).slice(0, 240);
-  const box = await Item.create({
-    name: data.boxName,
-    type: "lootBox",
-    folder: folder.id,
-    system: {
-      ...baseSystem,
-      description: toHtml(moment),
-      tier: data.tier,
-      contents
-    }
-  });
-  data.boxId = box.id;
-  data.boxUuid = box.uuid;
-  data.contents = data.contents.map((c, i) => ({ ...c, uuid: contents[i].uuid }));
-  return box;
 }
 
 /* ---------------------------------- cards ------------------------------------ */
@@ -331,6 +453,10 @@ async function safeDelete(message) {
   try { await message.delete(); } catch (e) { /* already gone - not an error */ }
 }
 
+function errText(e) {
+  return (e && e.message) ? e.message : String(e);
+}
+
 function findCrawlerActor(name) {
   const n = (name || "").toLowerCase();
   if (!n) return null;
@@ -369,6 +495,11 @@ function bindCardButtons(message, element) {
   const data = message.getFlag(MODULE_ID, FLAG);
   if (!data) return;
   root.querySelectorAll("[data-dccloot]").forEach(btn => {
+    // Both render hooks below can fire for a single render (the legacy
+    // renderChatMessage still fires alongside renderChatMessageHTML in
+    // v13), so never bind the same button twice.
+    if (btn.dataset.dcclootBound) return;
+    btn.dataset.dcclootBound = "1";
     btn.addEventListener("click", async (ev) => {
       ev.preventDefault();
       if (btn.disabled) return;
@@ -384,7 +515,7 @@ function bindCardButtons(message, element) {
         }
       } catch (e) {
         console.error(MODULE_ID, e);
-        ui.notifications.error(game.i18n.localize("DCCLOOT.Failed") + ": " + e.message);
+        ui.notifications.error(game.i18n.localize("DCCLOOT.Failed") + ": " + errText(e));
         btn.disabled = false;
       }
     });
@@ -398,9 +529,19 @@ Hooks.on("renderChatMessage", (message, html) => bindCardButtons(message, html))
 
 async function forgeLoot(promptText, tier, crawlerField) {
   const mode = setting("mode") || "house";
-  if (mode !== "house" && !setting("anthropicKey")) {
-    ui.notifications.error(game.i18n.localize("DCCLOOT.NoKeys"));
-    return;
+  if (mode !== "house") {
+    // Name the missing piece up front, per provider, instead of failing
+    // mid-request. generateWithLLM re-checks the same things defensively.
+    const provider = (setting("llmProvider") || "anthropic").toString().toLowerCase();
+    const missing =
+      provider === "openai" ? (!setting("openaiKey") ? "DCCLOOT.NoOpenAIKey" : null) :
+      provider === "custom" ? (!(setting("customBaseUrl") || "").toString().trim() ? "DCCLOOT.NoCustomUrl" :
+                               !(setting("customModel") || "").toString().trim() ? "DCCLOOT.NoCustomModel" : null) :
+      (!setting("anthropicKey") ? "DCCLOOT.NoKeys" : null);
+    if (missing) {
+      ui.notifications.error(game.i18n.localize(missing));
+      return;
+    }
   }
   const note = ui.notifications.info(game.i18n.localize("DCCLOOT.Working"), { permanent: true });
   try {
@@ -420,7 +561,7 @@ async function forgeLoot(promptText, tier, crawlerField) {
     }
   } catch (e) {
     console.error(MODULE_ID, e);
-    ui.notifications.error(game.i18n.localize("DCCLOOT.Failed") + ": " + e.message);
+    ui.notifications.error(game.i18n.localize("DCCLOOT.Failed") + ": " + errText(e));
   } finally {
     note?.remove?.();
   }
@@ -434,7 +575,7 @@ async function openLootDialog() {
     '<form class="dcc-loot-dialog">' +
     '<div class="form-group">' +
     "<label>" + game.i18n.localize("DCCLOOT.PromptLabel") + "</label>" +
-    '<textarea name="prompt" placeholder="' + game.i18n.localize("DCCLOOT.PromptPlaceholder") + '"></textarea>' +
+    '<textarea name="prompt" placeholder="' + foundry.utils.escapeHTML(game.i18n.localize("DCCLOOT.PromptPlaceholder")) + '"></textarea>' +
     "</div>" +
     '<div class="form-group">' +
     "<label>" + game.i18n.localize("DCCLOOT.TierLabel") + "</label>" +
@@ -442,7 +583,7 @@ async function openLootDialog() {
     "</div>" +
     '<div class="form-group">' +
     "<label>" + game.i18n.localize("DCCLOOT.CrawlerLabel") + "</label>" +
-    '<input type="text" name="crawler" placeholder="' + game.i18n.localize("DCCLOOT.CrawlerPlaceholder") + '">' +
+    '<input type="text" name="crawler" placeholder="' + foundry.utils.escapeHTML(game.i18n.localize("DCCLOOT.CrawlerPlaceholder")) + '">' +
     "</div></form>";
 
   const submit = (html) => {
