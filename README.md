@@ -59,22 +59,41 @@ setup — install, enable, forge.
 
 House mode is rate-limited and daily-capped, and the author can switch it
 off at any time. If you would rather run on your own credits, switch
-**Mode** to `own` in the module settings and fill in your own Anthropic
+**Mode** to `own` in the module settings and fill in your own provider
 key as described below; the module then calls the API directly from your
 machine.
 
 ## One-time setup (GM only, own mode)
 
-Open **Settings → Module Settings → DCC Loot Forge** and fill in:
-
-- **Anthropic API Key** — your own key. It is a client-scoped setting: it
-  is stored only in your browser profile on your machine, never in the
-  world data and never shown to players.
-- **LLM Model** — defaults to `claude-sonnet-5`; any current Anthropic
-  model id works.
+Open **Settings → Module Settings → DCC Loot Forge**, set **LLM
+Provider** to the service you want to use, and fill in that provider's
+key and model as described in the next section. Keys are client-scoped
+settings: stored only in your browser profile on your machine, never in
+the world data and never shown to players.
 
 Nothing is sent anywhere until you forge a box. Each forge costs a small
-amount of Anthropic credit (one short generation).
+amount of credit with your provider (one short generation), or nothing at
+all on a local endpoint.
+
+## Choosing your own LLM (own-key mode)
+
+In own mode the forge can run on any of three providers — pick one with
+the **LLM Provider** setting and fill in only that provider's fields:
+
+- **Anthropic** — **Anthropic API Key**, and **Anthropic Model**
+  (defaults to `claude-sonnet-5`; any current Anthropic model id works).
+- **OpenAI** — **OpenAI API Key**, and **OpenAI Model** (defaults to
+  `gpt-4o`; any OpenAI chat model that supports JSON mode works).
+- **Custom (OpenAI-compatible)** — any endpoint that speaks the
+  OpenAI chat-completions API. Set **Custom Base URL** (e.g.
+  `http://localhost:11434/v1` for Ollama, or your LM Studio server URL),
+  **Custom Model** to the model name that endpoint should run, and
+  **Custom Endpoint API Key** only if the endpoint asks for one — local
+  endpoints usually don't.
+
+All three get the same prompt and the same output checks, so the boxes
+come out in the same shape whichever provider you run. House mode is
+unaffected: it always uses the author's hosted service.
 
 ## Use
 
