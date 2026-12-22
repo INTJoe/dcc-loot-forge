@@ -2,6 +2,11 @@
 
 ![Crawler Terminal logo](logo.png)
 
+## About — in the author's own words
+
+The Dungeon Crawler Carl Loot Forge was created as a companion module for the Achievement forge, built to reward(punish) the players for the actions taken to gain an achievement. The Game Master writes a prompt, picks the type of loot box and sends it off to the Forge to be built. Once it returns you'll see just whats inside of it and able to hand it out to the crawler it belongs to or toss it for another. The items were designed to work with the Renegade DCC system on Foundry so they should fit on the character directly. House mode needs no keys; own-key mode lets you choose Anthropic, OpenAI, or your own compatible endpoint. Example: the prompt "a Bronze box for the crawler who held the jazz club door" might return the Stagehand's Grip Gloves, +1 to climbing and hauling, with a bottle of smelling salts beside them.
+
+
 Type what happened at the table and pick a box tier. The LLM invents the
 loot box's contents — one real magic item scaled to the tier, plus
 optionally one minor consumable — and you get a card in chat:
